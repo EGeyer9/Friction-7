@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Inclined Plane Friction Simulation</title>
+  <style>
+    body { text-align: center; font-family: Arial, sans-serif; }
+    canvas { border: 1px solid black; margin-top: 10px; }
+    button, input { margin: 5px; padding: 5px 10px; }
+  </style>
+</head>
+<body>
+  <h2>Inclined Plane Simulation</h2>
+  <label>Friction Coefficient μ: 
+    <input type="number" id="muInput" value="0.5" step="0.1" min="0" max="2">
+  </label>
+  <button onclick="toggleFriction()">Friction: ON</button>
+  <button onclick="toggleFBD()">Show FBD: ON</button>
+  <button onclick="togglePause()">Pause</button>
+  <button onclick="resetSim()">Reset</button>
+  <canvas id="simCanvas" width="600" height="400"></canvas>
+
+  <script>
+    const canvas = document.getElementById("simCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Simulation parameters
+    let angle = 30 * Math.PI/180; // 30° incline
+    let g = 9.8;
+    let m = 1;
+    let mu = 0.5;
+    let frictionOn = true;
+    let showFBD = true;
+    let paused = false;
+
+    // Block state
+    let block = { x: 200, y: 260, vx: 0, vy: 0, size: 40 };
+
+    function resetSim() {
+      block.x = 200; block.y = 260; block.vx = 0; block.vy = 0;
+      paused = false;
+      document.querySelector("button[onclick='togglePause()']").innerText = "Pause";
+    }
+
+    function toggleFriction() {
+      frictionOn = !frictionOn;
+      event.target.innerText = "Friction: " + (frictionOn ? "ON" : "OFF");
+    }
+
+    function toggleFBD() {
+      showFBD = !showFBD;
+      event.target.innerText = "Show FBD: " + (showFBD ? "ON" : "OFF");
+    }
+
+    function togglePause() {
+      paused = !paused;
+      event.target.innerText = paused ? "Resume" : "Pause";
+    }
+
+    function physics(dt) {
+      mu = parseFloat(document.getElementById("muInput").value);
+      let gParallel = g * Math.sin(angle);
+      let gPerp = g * Math.cos(angle);
+      let frictionMax = mu * gPerp;
+      let friction = 0;
+
+      if (frictionOn) {
+        if (Math.abs(gParallel) < frictionMax) {
+          block.vx = 0; block.vy = 0;
+          return;
+        } else {
+          friction = frictionMax * Math.sign(-gParallel);
+        }
+      }
+
+      let a = gParallel + friction;
+      block.vx += a * Math.cos(angle) * dt;
+      block.vy += a * Math.sin(angle) * dt;
+
+      block.x += block.vx * dt * 50;
+      block.y += block.vy * dt * 50;
+    }
+
+    function drawRamp() {
+      ctx.fillStyle = "#ccc";
+      ctx.beginPath();
+      ctx.moveTo(100, 300);
+      ctx.lineTo(500, 300);
+      ctx.lineTo(500, 300 - Math.tan(angle) * 400);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawBlock() {
+      ctx.save();
+      ctx.translate(block.x, block.y);
+      ctx.rotate(-angle);
+      ctx.fillStyle = "blue";
+      ctx.fillRect(-block.size/2, -block.size/2, block.size, block.size);
+
+      if (showFBD) {
+        ctx.strokeStyle = "red"; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,60); ctx.stroke();
+        ctx.fillText("mg", -10, 70);
+
+        ctx.strokeStyle = "green"; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-60); ctx.stroke();
+        ctx.fillText("N", -10, -70);
+
+        if (frictionOn) {
+          ctx.strokeStyle = "orange"; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(60,0); ctx.stroke();
+          ctx.fillText("Ff", 65, 5);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawLabels() {
+      ctx.fillStyle = "black";
+      ctx.font = "16px Arial";
+      ctx.fillText(`Mass m = ${m} kg`, 10, 20);
+      ctx.fillText(`Angle θ = ${(angle*180/Math.PI).toFixed(1)}°`, 10, 40);
+      ctx.fillText(`Gravity g = ${g.toFixed(1)} m/s²`, 10, 60);
+      ctx.fillText(`μ = ${mu.toFixed(2)}`, 10, 80);
+    }
+
+    function loop() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      drawRamp();
+      drawBlock();
+      drawLabels();
+      if (!paused) physics(0.05);
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
